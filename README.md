@@ -2,6 +2,12 @@
 
 [![Build](https://github.com/gnzsnz/ib-gateway-docker/actions/workflows/on-push-n-pr.yml/badge.svg?branch=master)](https://github.com/gnzsnz/ib-gateway-docker/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![GitHub Discussions](https://img.shields.io/github/discussions/gnzsnz/ib-gateway-docker)](https://github.com/gnzsnz/ib-gateway-docker/discussions) [![GitHub Repo stars](https://img.shields.io/github/stars/gnzsnz/ib-gateway-docker)](#repo-stats) [![GitHub forks](https://img.shields.io/github/forks/gnzsnz/ib-gateway-docker)](https://github.com/gnzsnz/ib-gateway-docker/network/members)
 
+> [!IMPORTANT]
+> This image is moving from [IBC](https://github.com/IbcAlpha/IBC) to [ibcontroller](https://github.com/gnzsnz/ibcontroller). The change breaks existing compose and env files.
+> The switch on `master` is not before 2027-01-10.
+> Read the migration guide: <https://github.com/gnzsnz/ib-gateway-docker/discussions/468>
+> To stay on the IBC image, pin an exact version tag published before the switch.
+
 <img src="https://github.com/gnzsnz/ib-gateway-docker/blob/master/logo.png" height="300" class="center" alt="IB Gateway Docker"/>
 
 ## What is it?
@@ -28,7 +34,7 @@ It includes:
   `10.19.2g-stable` and `10.25.1o-latest` or greater.
 - Support parallel execution of `live` and `paper` trading mode.
 - [Secrets](#credentials) support (latest `10.29.1e`, stable `10.19.2m` or greater)
-- Experimental [aarch64](#aarch64-support) support, ex raspberry pi, M1,M2,M3,.., since `10.37.1l`/`10.39.1e`
+- [aarch64](#aarch64-support) support, ex raspberry pi, M1,M2,M3,.., since `10.37.1l`/`10.39.1e`
 - Execution of custom scripts during [star-up process](#start-up-scripts).
 - Works well together with [Jupyter Quant](https://github.com/quantbelt/jupyter-quant)
   docker image.
@@ -39,13 +45,20 @@ Images are provided for [IB gateway][1] and [TWS][2]. With the following tags:
 
 | Image| Channel  | IB Gateway Version  | IBC Version      | Docker Tags                                    |
 | --- | -------- | ------------------- | ---------------- | ---------------------------------------------- |
-| [ib-gateway][1] | `latest` | `10.45.1c` | `3.23.0` | `latest` `10.45` `10.45.1c` |
-| [ib-gateway][1] |`stable` | `10.37.1q` | `3.23.0` | `stable` `10.37` `10.37.1q` |
-| [tws-rdesktop][2] | `latest` | `10.45.1c` | `3.23.0` | `latest` `10.45` `10.45.1c` |
-| [tws-rdesktop][2] |`stable` | `10.37.1q` | `3.23.0` | `stable` `10.37` `10.37.1q` |
+| [ib-gateway][1] | `latest` | `10.54.1b` | `3.24.2` | `latest` `10.54` `10.54.1b` |
+| [ib-gateway][1] |`stable` | `10.50.1l` | `3.24.2` | `stable` `10.50` `10.50.1l` |
+| [tws-rdesktop][2] | `latest` | `10.54.1b` | `3.24.2` | `latest` `10.54` `10.54.1b` |
+| [tws-rdesktop][2] |`stable` | `10.50.1l` | `3.24.2` | `stable` `10.50` `10.50.1l` |
 
 All tags are available in the container repository for [ib-gateway][1] and
 [tws-rdesktop][2]. IB Gateway and TWS share the same version numbers and tags.
+
+The `stable` channel is rebuilt weekly with the same IB Gateway version, to pick
+up Ubuntu security updates. The `stable`, minor and version tags all move to the
+new image, so their digest changes even though the version does not. Pin by
+digest if you need an immutable reference.
+Each rebuild is listed in the GitHub release of the version's tag (for example
+`v10.50.1h-stable`) with the new digests and the `cosign verify` command.
 
 ## How to use it?
 
@@ -104,7 +117,7 @@ services:
 #    volumes:
 #      - ${PWD}/jts.ini:/home/ibgateway/Jts/jts.ini
 #      - ${PWD}/config.ini:/home/ibgateway/ibc/config.ini
-#      - ${PWD}/tws_settings/:${TWS_SETTINGS_PATH:-/home/ibgateway/Jts}
+#      - ${PWD}/tws_settings/:${TWS_SETTINGS_PATH:-/home/ibgateway/tws_settings}
 #      - ${PWD}/ssh/:/home/ibgateway/.ssh
 #      - ${PWD}/init-scripts:/home/ibgateway/init-scripts
     ports:
@@ -125,7 +138,7 @@ TWS_PASSWORD=myTwsPassword
 #TWS_PASSWORD_PAPER=
 #TWS_PASSWORD_PAPER_FILE=
 # ib-gateway
-#TWS_SETTINGS_PATH=/home/ibgateway/Jts
+#TWS_SETTINGS_PATH=/home/ibgateway/tws_settings
 # tws
 #TWS_SETTINGS_PATH=/config/tws_settings
 TWS_SETTINGS_PATH=
@@ -218,8 +231,8 @@ All environment variables are common between ibgateway and TWS image, unless spe
 | `SSH_RDP_PORT`  | If set, then a remote ssh tunnel will be created with remote port equal to `SSH_RDP_PORT`. Specific to TWS, ignored by ibgateway.  | **not defined** |
 | `PUID` | User `uid` for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway. | 1000   |
 | `PGID` | User `gid` for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway.  | 1000   |
-| `PASSWD` | Password for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway. | abc  |
-| `PASSWD_FILE` | File containing password for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway. See [credentials section](#credentials). | abc  |
+| `RDP_PASSWORD` | Password for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway. | abc  |
+| `RDP_PASSWORD_FILE` | File containing password for user `abc` (linuxserver default user name). Specific to TWS, ignored by ibgateway. See [credentials section](#credentials). | abc  |
 | `START_SCRIPTS` | Directory with bash scripts to run **before** X environment is up. See [start-up scripts](#start-up-scripts) | **not defined** |
 | `X_SCRIPTS` | Directory with bash scripts to run **after** X environment is running. See [start-up scripts](#start-up-scripts) | **not defined** |
 | `IBC_SCRIPTS` | Directory with bash scripts to run **after** IBC is running. See [start-up scripts](#start-up-scripts) | **not defined** |
@@ -256,9 +269,9 @@ From `10.26.1h` it's possible to run TWS in a container. [tws-rdesktop](https://
 
 In [tws-docker-compose.yml](https://github.com/gnzsnz/ib-gateway-docker/blob/master/tws-docker-compose.yml):
 
-- set `/dev/dri:/dev/dri`
 - shm_size: "1gb"
 - `seccomp:unconfined`
+- `apparmor:unconfined`, required. Docker's default AppArmor profile blocks the sandboxed SVG icon loader GNOME/XFCE uses, which can crash the desktop session mid-use.
 - `JAVA_HEAP_SIZE`, depending your TWS you might need to increase it. See [Increase Memory Size for TWS](https://ibkrguides.com/tws/usersguidebook/priceriskanalytics/custommemory.htm)
 - Volumes, set a volume for `/tmp`. ex `tws_tmp:/tmp`
 - Volumes, set a volumen for `/config`
@@ -579,7 +592,10 @@ value in seconds defined in `SSH_RESTART`.
 
 ## aarch64 support
 
-This is experimental, so expects bugs.
+IBKR's has started releasing an installer for `linux-arm`. And this image is
+using it. While the official installer is for `ib-gateway`, we provide an TWS
+image too. So please take into account that TWS image might have unexpected
+bugs.
 
 Please go to discussions section to see common problems. Avoid creating issues unless
 you have empirically probed that is a bug, ie it does not work to me is not a bug.
@@ -655,7 +671,7 @@ https://github.com/gnzsnz/ib-gateway-docker/raw/gh-pages/ibgateway-releases/ibga
    `ibgateway-${IB_GATEWAY_VERSION}-standalone-linux-x64.sh`, where
    `{IB_GATEWAY_VERSION}` must match the version as configured on Dockerfile
    (first line)
-1. Download IBC and name the file `IBCLinux-3.23.0.zip`, where
+1. Download IBC and name the file `IBCLinux-3.24.2.zip`, where
    `{IBC_VERSION}` must match the version as configured on Dockerfile
 1. Build and run: `docker-compose up --build`
 

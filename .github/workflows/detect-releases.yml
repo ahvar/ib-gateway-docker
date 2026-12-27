@@ -10,18 +10,20 @@ defaults:
   run:
     shell: "bash -Eeuo pipefail -x {0}"
 
+# Creates releases, pushes the update branch, opens the PR.
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   detect-release:
     runs-on: ubuntu-latest
-    outputs:
-      update: ${{ steps.check-update.outputs.has_update }}
-      channel: ${{ matrix.channel }}
     strategy:
       fail-fast: true
       matrix:
         channel: ["stable", "latest"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Get Latest Version
         id: version
@@ -48,10 +50,14 @@ jobs:
       - name: Download
         if: ${{ steps.check-update.outputs.has_update == 'true' }}
         run: |
-          download_url='https://download2.interactivebrokers.com/installers/ibgateway/${{ matrix.channel }}-standalone/ibgateway-${{ matrix.channel }}-standalone-linux-x64.sh'
-          dest='ibgateway-${{ steps.version.outputs.build_version }}-standalone-linux-x64.sh'
-          curl -sSL "$download_url" --output "$dest"
-          sha256sum "$dest" > "${dest}.sha256"
+          archs="x64 arm"
+          for arch in $archs
+          do
+            download_url="https://download2.interactivebrokers.com/installers/ibgateway/${{ matrix.channel }}-standalone/ibgateway-${{ matrix.channel }}-standalone-linux-${arch}.sh"
+            dest="ibgateway-${{ steps.version.outputs.build_version }}-standalone-linux-${arch}.sh"
+            curl -sSL "$download_url" --output "$dest"
+            sha256sum "$dest" > "${dest}.sha256"
+          done
 
       - name: Create release
         if: ${{ steps.check-update.outputs.has_update == 'true' }}
@@ -115,12 +121,3 @@ jobs:
           git push --set-upstream origin "$t_branch"
 
           gh pr create --base master --fill
-
-
-  build:
-    name: Call build workflow
-    needs: detect-release
-    if: needs.detect-release.outputs.update == 'true'
-    uses: gnzsnz/ib-gateway-docker/.github/workflows/build.yml@master
-    with:
-        channel: ${{ needs.detect-release.outputs.channel }}
